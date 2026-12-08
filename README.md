@@ -1,13 +1,13 @@
 # togetherings.github.io
 
-The front page for every game, tool, and kit made by togetherings: **https://togetherings.github.io/** (and
+The front page of **Faya Games**, every game, tool, and kit made by Togetherings: **https://togetherings.github.io/** (and
 `/fr/` in French). Each game's own site stays where it is, under this address (`/lit/`, `/singe/`, and so on).
 
 The page is built from a catalogue, not written by hand, so it stays in step with the games:
 
 | File | What it holds |
 |---|---|
-| `hub.json` | The site's settings: its **name** (the suite name: change it here and nowhere else), its address, its languages, and the shelves (subjects) and themes |
+| `hub.json` | The site's settings: its **name** (the suite name: change it here and nowhere else), its **maker** (the organization), its address, its languages, and the shelves (subjects) and themes |
 | `catalogue.json` | One entry per game, tool, or kit, with what the games' manifests don't have yet: a plain subtitle, shelves, themes, Kolibri's labels, players, and "try next" links. See [docs/CATALOGUE.md](docs/CATALOGUE.md) |
 | `words/en.json`, `words/fr.json` | The page's own words |
 | `site/` | The page's style and script |

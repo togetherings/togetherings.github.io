@@ -5,7 +5,7 @@
     python tools/build_hub.py -o _site --from DIR      read local copies (DIR/<repo>/...), for tests
 
 What comes from where:
-- hub.json: the site's name (the suite name: change it here only), its address, its languages, and the
+- hub.json: the site's name (the suite name: change it here only), who makes it, its address, its languages, and the
   shelves (subjects) and themes the games are sorted into.
 - catalogue.json: one entry per game, tool, or kit, with what the manifests don't have yet (subtitle,
   shelves, themes, Kolibri's labels, players, "try next" links). A manifest's own "catalogue" section, when
@@ -138,7 +138,7 @@ def load_json(path):
 
 def check_hub(hub):
     problems = []
-    for key in ("name", "url", "github", "languages", "shelves", "themes"):
+    for key in ("name", "maker", "url", "github", "languages", "shelves", "themes"):
         if key not in hub:
             problems.append("hub.json needs %r." % key)
     if problems:
@@ -405,7 +405,7 @@ def json_ld(items, code, words, hub):
     url = hub["url"] + ("" if code == "en" else code + "/")
     graph = [{"@type": "WebSite", "@id": hub["url"] + "#site", "name": hub["name"], "url": url,
               "inLanguage": code, "description": words["intro"]}]
-    org = {"@type": "Organization", "name": hub["github"], "url": "https://github.com/" + hub["github"]}
+    org = {"@type": "Organization", "name": hub["maker"], "url": "https://github.com/" + hub["github"]}
     for item in items:
         if item["kind"] != "game":
             continue
@@ -541,7 +541,7 @@ def page(items, code, hub, words, goatcounter):
 </html>
 """
     footer = esc(words["footer"]).replace(
-        "{name}", '<a href="https://github.com/%s">%s</a>' % (esc(hub["github"]), esc(hub["github"])))
+        "{name}", '<a href="https://github.com/%s">%s</a>' % (esc(hub["github"]), esc(hub["maker"])))
     values = {
         "code": code, "title": esc(title), "intro": esc(words["intro"]), "where": esc(words["where"]),
         "canonical": hub["url"] + ("" if code == "en" else code + "/"), "alternates": alternates, "root": root,

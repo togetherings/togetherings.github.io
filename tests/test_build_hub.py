@@ -124,6 +124,8 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(word["description"], "Guess the word </script> & more.")   # escaped in the page...
         self.assertEqual(self.en.count("</script>"), self.en.count("<script"))      # ...so it can't end the block
         self.assertEqual(ld_of(self.fr)["@graph"][1]["name"], "Jeu de mots")
+        self.assertEqual(word["author"]["name"], "Togetherings")
+        self.assertIn('>Togetherings</a>', self.en)
 
     def test_other_files(self):
         data = json.load(open(os.path.join(self.out, "catalogue.json"), encoding="utf-8"))
