@@ -1,0 +1,16 @@
+# togetherings.github.io: notes for Claude
+
+The organization's front page, built by `tools/build_hub.py` from `hub.json`, `catalogue.json`, `words/`, and each
+game's repository (read from GitHub at build time). README.md says what comes from where; docs/CATALOGUE.md
+describes the catalogue's fields.
+
+- Run the tests: `python -m unittest discover -s tests`. Build: `python tools/build_hub.py -o _site` (GitHub) or
+  `--from DIR` with local copies of the repositories (`DIR/<repo>/...`, optional `DIR/releases.json`).
+- The suite's name is `name` in `hub.json` only. Never write it anywhere else.
+- Words users see: sentence case everywhere, the Oxford comma in English lists (not in French), plain words. Write
+  so anyone can use the games (on their own, at home, in a club, or with a class), never "in your school" or "for
+  schools".
+- English and French only; never add another language to `words/` or `hub.json` without the owner's say-so.
+- Use existing standards (schema.org, Kolibri's le-utils labels) rather than inventing fields.
+- Standard library only; no build step for `site/`.
+- Changes reach `main` only through pull requests whose **Checks passed** job is green; the owner merges.

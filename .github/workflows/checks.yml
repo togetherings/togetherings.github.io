@@ -1,0 +1,51 @@
+# Checks the hub on every pull request: the tests, and a full build from the repositories on GitHub
+# (so a game's manifest that the hub can't read shows up here, not after merging).
+name: Checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: python -m unittest discover -s tests -v
+
+  build:
+    name: Build from GitHub
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Build the hub
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python tools/build_hub.py -o _site
+
+  # The name the "Protect main" ruleset asks for: it passes only when every job above passed.
+  # Add new jobs to "needs".
+  checks-passed:
+    name: Checks passed
+    if: always()
+    needs: [tests, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every check passed
+        run: |
+          echo '${{ toJSON(needs) }}'
+          test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = "false"

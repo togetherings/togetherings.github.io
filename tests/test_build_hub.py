@@ -1,0 +1,174 @@
+"""Tests for tools/build_hub.py. Run with: python -m unittest discover -s tests"""
+
+import json
+import os
+import re
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+import build_hub  # noqa: E402
+
+REPOS = os.path.join(HERE, "fixtures", "repos")
+
+CATALOGUE = {"entries": [
+    {"repo": "word-game", "shelves": ["reading"], "themes": ["our-world"],
+     "kolibri": {"categories": ["reading_and_writing"], "activities": ["practice"]}, "players": "solo"},
+    {"repo": "map-game", "manifest": "game/kolibri-game.json", "shelves": ["geography"],
+     "subtitle": {"en": "Map {nothing}"}, "players": "group", "try_next": ["word-game", "not-yet"]},
+    {"repo": "later-game", "shelves": ["music"]},
+    {"repo": "kit-repo", "kind": "kit", "title": {"en": "The kit", "fr": "Le kit"},
+     "description": {"en": "Make games.", "fr": "Créez des jeux."}},
+]}
+
+
+def ld_of(page):
+    text = re.search(r'<script type="application/ld\+json">\n(.*?)\n</script>', page, re.S).group(1)
+    return json.loads(text)
+
+
+class RealFilesTest(unittest.TestCase):
+    """hub.json, catalogue.json, and the words files in this repository are valid."""
+
+    def test_hub_and_catalogue(self):
+        hub = build_hub.load_json(os.path.join(ROOT, "hub.json"))
+        build_hub.check_hub(hub)
+        build_hub.check_words(hub)
+        catalogue = build_hub.load_json(os.path.join(ROOT, "catalogue.json"))
+        problems = []
+        for n, entry in enumerate(catalogue["entries"], 1):
+            problems += build_hub.check_entry(entry, hub, "entry %d" % n)
+            self.assertIn("repo", entry)
+        self.assertEqual(problems, [])
+
+    def test_every_language_has_every_subtitle(self):
+        hub = build_hub.load_json(os.path.join(ROOT, "hub.json"))
+        for entry in build_hub.load_json(os.path.join(ROOT, "catalogue.json"))["entries"]:
+            for key in ("subtitle", "title", "description"):
+                if key in entry:
+                    for code in hub["languages"]:
+                        self.assertTrue(entry[key].get(code), "%s %s has no %s" % (entry["repo"], key, code))
+
+
+class BuildTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.out = os.path.join(cls.tmp.name, "_site")
+        cls.notes = []
+        cls.items = build_hub.build(cls.out, build_hub.LocalSource(REPOS), "togetherings",
+                                    warn=cls.notes.append, catalogue=CATALOGUE)
+        cls.en = open(os.path.join(cls.out, "index.html"), encoding="utf-8").read()
+        cls.fr = open(os.path.join(cls.out, "fr", "index.html"), encoding="utf-8").read()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_missing_manifest_is_left_out_with_a_note(self):
+        self.assertEqual([i["id"] for i in self.items], ["word-game", "map-game", "kit-repo"])
+        self.assertTrue(any("later-game" in n for n in self.notes))
+        self.assertTrue(any("not-yet" in n for n in self.notes))
+
+    def test_words_come_from_the_lang_files(self):
+        self.assertIn("Word game", self.en)
+        self.assertIn("Jeu de mots", self.fr)
+        self.assertIn('lang="fr"', self.fr)
+        # Text from games is escaped, and {braces} in it are left alone.
+        self.assertIn("Guess the word &lt;/script&gt; &amp; more.", self.en)
+        self.assertIn("Find {name} on the map.", self.en)
+        self.assertIn("Map {nothing}", self.en)
+
+    def test_manifest_catalogue_section_wins(self):
+        word = self.items[0]
+        self.assertEqual(word["subtitle"]["fr"], "Jeu de mots")
+        self.assertEqual(word["minutes"], 5)
+        self.assertEqual(word["try_next"], ["map-game"])
+
+    def test_links(self):
+        self.assertIn('href="/word-game/"', self.en)          # its own site
+        self.assertIn('href="/word-game/?lang=fr"', self.fr)
+        self.assertIn('https://github.com/togetherings/word-game/releases/latest', self.en)
+        self.assertNotIn("/map-game/", self.en)                # a Server Game has no site
+        self.assertNotIn("map-game/releases", self.en)         # and no release yet
+        self.assertIn('href="#g-word-game"', self.en)          # try next
+        self.assertIn('href="../hub.css"', self.fr)
+        self.assertIn('src="../icons/word-game.svg"', self.fr)
+        self.assertTrue(os.path.exists(os.path.join(self.out, "icons", "word-game.svg")))
+
+    def test_languages_listed_once_each(self):
+        self.assertIn("English, Français", self.en)
+        self.assertNotIn("English, English", self.en)
+
+    def test_empty_shelves_and_unused_themes_are_left_out(self):
+        self.assertNotIn('id="s-music"', self.en)
+        self.assertIn('id="s-reading"', self.en)
+        self.assertIn('data-theme="our-world"', self.en)
+        self.assertNotIn('data-theme="money"', self.en)
+
+    def test_json_ld(self):
+        graph = ld_of(self.en)["@graph"]
+        self.assertEqual(graph[0]["@type"], "WebSite")
+        games = [g for g in graph if "LearningResource" in g.get("@type", [])]
+        self.assertEqual([g["name"] for g in games], ["Word game", "Map game"])
+        word = games[0]
+        self.assertEqual(word["url"], "https://togetherings.github.io/word-game/")
+        self.assertEqual(word["inLanguage"], ["en", "en-GB", "fr"])
+        self.assertEqual(word["version"], "1.1.0")
+        self.assertEqual(word["timeRequired"], "PT5M")
+        self.assertEqual(word["license"], "https://opensource.org/license/mit")
+        self.assertEqual(word["description"], "Guess the word </script> & more.")   # escaped in the page...
+        self.assertEqual(self.en.count("</script>"), self.en.count("<script"))      # ...so it can't end the block
+        self.assertEqual(ld_of(self.fr)["@graph"][1]["name"], "Jeu de mots")
+        self.assertEqual(word["author"]["name"], "Togetherings")
+        self.assertIn('>Togetherings</a>', self.en)
+
+    def test_other_files(self):
+        data = json.load(open(os.path.join(self.out, "catalogue.json"), encoding="utf-8"))
+        self.assertEqual(data["items"][0]["site"], "https://togetherings.github.io/word-game/")
+        self.assertEqual(data["items"][0]["kolibri"]["categories"], ["reading_and_writing"])
+        sitemap = open(os.path.join(self.out, "sitemap.xml"), encoding="utf-8").read()
+        self.assertIn("<loc>https://togetherings.github.io/fr/</loc>", sitemap)
+        self.assertIn("<loc>https://togetherings.github.io/word-game/</loc>", sitemap)
+        self.assertIn("goatcounter.com/count", self.en)
+
+    def test_no_placeholders_left(self):
+        for page in (self.en, self.fr):
+            leftover = set(re.findall(r"\{[a-z_]+\}", page)) - {"{name}", "{nothing}"}
+            self.assertEqual(leftover, set())
+
+
+class CheckTest(unittest.TestCase):
+    def setUp(self):
+        self.hub = build_hub.load_json(os.path.join(ROOT, "hub.json"))
+
+    def problems(self, **entry):
+        return build_hub.check_entry(dict({"repo": "x", "shelves": ["music"]}, **entry), self.hub, "x")
+
+    def test_good_entry(self):
+        self.assertEqual(self.problems(kolibri={"categories": ["music"], "levels": ["lower_secondary"]}), [])
+
+    def test_bad_entries(self):
+        self.assertTrue(self.problems(shelves=["cooking"]))
+        self.assertTrue(self.problems(shelves=[]))
+        self.assertTrue(self.problems(themes=["space"]))
+        self.assertTrue(self.problems(kolibri={"categories": ["geography"]}))
+        self.assertTrue(self.problems(kolibri={"subjects": ["music"]}))
+        self.assertTrue(self.problems(players="many"))
+        self.assertTrue(self.problems(minutes="ten"))
+        self.assertTrue(self.problems(colour="#fff"))
+        self.assertTrue(self.problems(subtitle="Plain text"))
+
+    def test_bad_goatcounter_code(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(build_hub.HubError):
+                build_hub.build(os.path.join(tmp, "s"), build_hub.LocalSource(REPOS), "Not A Code",
+                                warn=lambda m: None, catalogue=CATALOGUE)
+
+
+if __name__ == "__main__":
+    unittest.main()

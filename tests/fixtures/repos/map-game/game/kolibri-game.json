@@ -1,0 +1,2 @@
+{"format": 1, "type": "server", "id": "org.example.map-game", "version": "0.1.0", "title": "Map game",
+ "description": "Find {name} on the map.", "language": "en", "color": "#f5a524"}
