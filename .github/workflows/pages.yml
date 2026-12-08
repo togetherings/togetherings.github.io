@@ -1,0 +1,60 @@
+# Builds the hub from the catalogue and every game's repository, and publishes it at
+# https://togetherings.github.io/ (the games' own sites stay at /lit/, /singe/, and so on).
+#
+# It runs:
+#   * when something is merged into main here;
+#   * from the Actions tab: GitHub Pages > Run workflow (do this after a game's release, until the
+#     games send the signal below themselves);
+#   * when a game's release workflow sends a "game-released" repository_dispatch (needs a token
+#     with access to this repository, stored as a secret in the game: see README.md).
+#
+# One-time setup:
+#   1. Settings > Pages > Source: GitHub Actions.
+#   2. To count visits with GoatCounter: Settings > Secrets and variables > Actions > Variables >
+#      New repository variable: GOATCOUNTER_CODE = the same code the games use.
+name: GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  repository_dispatch:
+    types: [game-released]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the hub
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Build the hub
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GOATCOUNTER_CODE: ${{ vars.GOATCOUNTER_CODE }}
+        run: python tools/build_hub.py -o _site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

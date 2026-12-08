@@ -1,0 +1,22 @@
+{
+  "name": "Togetherings",
+  "url": "https://togetherings.github.io/",
+  "github": "togetherings",
+  "ref": "main",
+  "languages": ["en", "fr"],
+  "shelves": [
+    {"id": "reading", "en": "Reading and writing", "fr": "Lecture et écriture"},
+    {"id": "geography", "en": "Geography", "fr": "Géographie"},
+    {"id": "maths", "en": "Maths and time", "fr": "Mathématiques et heure"},
+    {"id": "music", "en": "Music", "fr": "Musique"},
+    {"id": "computers", "en": "Computers", "fr": "Informatique"},
+    {"id": "money", "en": "Money and life skills", "fr": "Argent et vie quotidienne"},
+    {"id": "play", "en": "Art and play", "fr": "Art et jeux"}
+  ],
+  "themes": [
+    {"id": "sierra-leone", "en": "Sierra Leone", "fr": "Sierra Leone"},
+    {"id": "our-world", "en": "Our world", "fr": "Notre monde"},
+    {"id": "computers", "en": "Computers", "fr": "Informatique"},
+    {"id": "money", "en": "Money", "fr": "Argent"}
+  ]
+}
